@@ -1,0 +1,116 @@
+diff -ruN libssc.orig/src/libssc-sensor-compass.c libssc/src/libssc-sensor-compass.c
+--- libssc.orig/src/libssc-sensor-compass.c	2026-06-28 01:26:15.000000000 +0800
++++ libssc/src/libssc-sensor-compass.c	2026-12-23 12:39:07.341532723 +0800
+@@ -24,6 +24,7 @@
+ 
+ enum {
+ 	SIGNAL_MEASUREMENT,
++	SIGNAL_GRAVITY,
+ 	N_SIGNALS
+ };
+ static guint signals[N_SIGNALS];
+@@ -38,6 +39,9 @@
+ typedef struct {
+ 	SSCSensorCompass *sensor;
+ 	gfloat azimuth;
++	gfloat gx;
++	gfloat gy;
++	gfloat gz;
+ } SignalContext;
+ 
+ static void
+@@ -78,6 +82,31 @@
+ 	return azimuth;
+ }
+ 
++/*
++ * Nabu: recover the gravity direction (what an accelerometer measures at rest)
++ * from the rotation vector so the orientation sensor can run at the fused
++ * sensor's 5 Hz instead of streaming the raw accelerometer at 26 Hz.  The
++ * quaternion rotates device coordinates into the world frame, so the world
++ * "up" axis expressed in the device frame is the third row of its matrix.
++ */
++static void
++calculate_gravity (gfloat x, gfloat y, gfloat z, gfloat w,
++		   gfloat *gx, gfloat *gy, gfloat *gz)
++{
++	gfloat norm = sqrtf (x * x + y * y + z * z + w * w);
++
++	if (norm > 0.0f) {
++		x /= norm;
++		y /= norm;
++		z /= norm;
++		w /= norm;
++	}
++
++	*gx = 2.0f * (x * z - y * w) * 9.81f;
++	*gy = 2.0f * (y * z + x * w) * 9.81f;
++	*gz = (1.0f - 2.0f * (x * x + y * y)) * 9.81f;
++}
++
+ /*****************************************************************************/
+ 
+ static gboolean
+@@ -85,6 +114,7 @@
+ 	SignalContext *ctx = user_data;
+ 
+ 	g_signal_emit (ctx->sensor, signals[SIGNAL_MEASUREMENT], 0, ctx->azimuth);
++	g_signal_emit (ctx->sensor, signals[SIGNAL_GRAVITY], 0, ctx->gx, ctx->gy, ctx->gz);
+ 
+ 	return G_SOURCE_REMOVE;
+ }
+@@ -102,6 +132,9 @@
+ 	gfloat z;
+ 	gfloat w;
+ 	gfloat azimuth;
++	gfloat gx;
++	gfloat gy;
++	gfloat gz;
+ 
+ 	g_object_get (sensor,
+ 		      SSC_SENSOR_UID_HIGH, &sensor_uid_high,
+@@ -122,11 +155,15 @@
+ 			z = msg->rotation[2];
+ 			w = msg->rotation[3];
+ 			azimuth = calculate_azimuth (x, y, z, w);
++			calculate_gravity (x, y, z, w, &gx, &gy, &gz);
+ 
+ 			/* Emit signal in main context instead of thread's context */
+ 			ctx = g_slice_new0 (SignalContext);
+ 			ctx->sensor = sensor;
+ 			ctx->azimuth = azimuth;
++			ctx->gx = gx;
++			ctx->gy = gy;
++			ctx->gz = gz;
+ 			g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, emit_signal, ctx, (GDestroyNotify)signal_context_free);
+ 		}
+ 
+@@ -275,6 +312,13 @@
+ 		0, NULL, NULL, NULL,
+ 		G_TYPE_NONE,
+ 		1, G_TYPE_FLOAT);
++
++	signals[SIGNAL_GRAVITY] = g_signal_new ("gravity",
++		G_TYPE_FROM_CLASS (klass),
++		G_SIGNAL_RUN_FIRST,
++		0, NULL, NULL, NULL,
++		G_TYPE_NONE,
++		3, G_TYPE_FLOAT, G_TYPE_FLOAT, G_TYPE_FLOAT);
+ }
+ 
+ static void
+diff -ruN libssc.orig/src/libssc-sensor-compass.h libssc/src/libssc-sensor-compass.h
+--- libssc.orig/src/libssc-sensor-compass.h	2026-06-28 01:26:15.000000000 +0800
++++ libssc/src/libssc-sensor-compass.h	2026-12-23 12:39:07.259523462 +0800
+@@ -31,6 +31,11 @@
+ 
+ G_DECLARE_FINAL_TYPE (SSCSensorCompass, ssc_sensor_compass, SSC, SENSOR_COMPASS, SSCSensor);
+ 
++/*
++ * Nabu: besides "measurement" (float azimuth), the rotation vector sensor
++ * emits "gravity" (float x, float y, float z) with the gravity vector in the
++ * device frame (m/s²), for accelerometer-derived orientation at 5 Hz.
++ */
+ void		 	 ssc_sensor_compass_new (GCancellable *cancellable, GAsyncReadyCallback callback, gpointer user_data);
+ SSCSensorCompass 	*ssc_sensor_compass_new_finish (GAsyncResult *result, GError **error);
+ SSCSensorCompass	*ssc_sensor_compass_new_sync (GCancellable *cancellable, GError **error);

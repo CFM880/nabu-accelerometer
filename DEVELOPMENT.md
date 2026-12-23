@@ -52,8 +52,13 @@ PD。libssc 0.4.4 通过 QRTR/QMI 读取 SSC 数据。iio-sensor-proxy 3.9 的 S
 -1,0,0;0,-1,0;0,0,1
 ```
 
-环境光来自 TCS3701，罗盘来自 Qualcomm Rotation Vector；陀螺仪和 AK0991x 原始
-磁场数据可通过 `ssccli` 读取。`nabu-tablet-mode` 只补充缺失的
+环境光来自 TCS3701，罗盘和加速度计方向都来自 Qualcomm Rotation Vector（5 Hz）。
+LSM6DSO 原始加速度计为 26 Hz 连续流，每条上报都会唤醒 AP，仅方向就约 1.5% CPU，
+因此 `patches/0007-libssc-rotation-vector-gravity.patch` 从四元数导出重力向量
+（与加速度计同一坐标系和语义），`patches/0008-ssc-accel-rotation-vector.patch`
+让 iio-sensor-proxy 的加速度计后端改用该 5 Hz 重力信号；原始加速度计仍可用
+`ssccli --sensor accelerometer` 读取。陀螺仪和 AK0991x 原始磁场数据可通过
+`ssccli` 读取。`nabu-tablet-mode` 只补充缺失的
 `SW_TABLET_MODE`，屏幕方向仍由 GNOME/Mutter 根据 SensorProxy 数据决定。开关**只在 Mutter
 真正 claim 加速度计后才置 ON**：在 claim 之前置 ON 会让 Mutter 提前
 `uninhibit_tracking()`，该 Mutter 就永不 claim、整个会话都不旋转（只能注销重登恢复）。

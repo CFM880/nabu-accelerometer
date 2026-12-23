@@ -78,10 +78,13 @@ UKI, and then atomically replaces the default file on partition 31. Reboot after
 Two pinned source tarballs are kept in the repository under `third_party/` (see
 [SOURCE.md](SOURCE.md) for SHA256). The `nabu-main` build hook
 (`scripts/nabu-build.sh` → `libexec/build-userspace.sh`) compiles them during
-`make build` into `out/userspace/root`, applying
+`make build` into `out/userspace/root`. For libssc it applies
+`0004-libssc-skip-mocking.patch`, `0006-libssc-blocking-sync-wait.patch` and
+`0007-libssc-rotation-vector-gravity.patch`; for iio-sensor-proxy it applies
 `patches/0002-ssc-light-filter.patch`,
-`patches/0003-ssc-gyroscope-magnetometer.patch` and
-`patches/0005-ssc-startup-claim.patch` to iio-sensor-proxy. The
+`patches/0003-ssc-gyroscope-magnetometer.patch`,
+`patches/0005-ssc-startup-claim.patch` and
+`patches/0008-ssc-accel-rotation-vector.patch`. The
 resulting `ssccli`, `libssc.so.2`, `iio-sensor-proxy-ssc` and generated
 `net.hadess.SensorProxy.conf` are declared in the manifest's `[artifacts]` table
 and collected by `nabu-main`. The build is cross aware: when the kernel
@@ -115,8 +118,11 @@ A final boot on real hardware should satisfy:
   `HasGyroscope=true`, and `HasMagnetometer=true`;
 - the log has no SLPI crash, USER-PD watchdog, attach timeout, or IOMMU fault.
 
-The desktop interfaces use the LSM6DSO accelerometer, the TCS3701 ambient light sensor, and a
-compass based on the Qualcomm Rotation Vector. The LSM6DSO gyroscope and the AK0991x raw
+The desktop orientation interface uses the gravity direction derived from the 5 Hz Qualcomm
+Rotation Vector instead of streaming the raw LSM6DSO accelerometer at 26 Hz: every SSC report
+wakes the AP through QRTR/libqmi, and 26 Hz cost ~1.5 % CPU for orientation alone (the
+`0007`/`0008` patches). The raw accelerometer remains readable with `ssccli`. The TCS3701 ambient
+light sensor and the compass are exposed as before. The LSM6DSO gyroscope and the AK0991x raw
 magnetometer are additionally exported as separate D-Bus interfaces:
 
 ```text

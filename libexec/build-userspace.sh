@@ -91,6 +91,7 @@ install -d -m 0755 "$libssc_src"
 tar -xzf "$libssc_archive" --strip-components=1 -C "$libssc_src"
 patch --batch --fuzz=0 -d "$libssc_src" -p1 < "$module_dir/patches/0004-libssc-skip-mocking.patch"
 patch --batch --fuzz=0 -d "$libssc_src" -p1 < "$module_dir/patches/0006-libssc-blocking-sync-wait.patch"
+patch --batch --fuzz=0 -d "$libssc_src" -p1 < "$module_dir/patches/0007-libssc-rotation-vector-gravity.patch"
 # shellcheck disable=SC2086
 meson setup "$libssc_build" "$libssc_src" \
 	$meson_cross --prefix="$stage/usr/local" --libdir=lib --buildtype=release
@@ -106,6 +107,7 @@ patch --batch --fuzz=0 -d "$iio_src" -p1 < "$module_dir/patches/0002-ssc-light-f
 install -m 0644 "$module_dir/userspace/nabu-light-filter.h" "$iio_src/src/nabu-light-filter.h"
 patch --batch --fuzz=0 -d "$iio_src" -p1 < "$module_dir/patches/0003-ssc-gyroscope-magnetometer.patch"
 patch --batch --fuzz=0 -d "$iio_src" -p1 < "$module_dir/patches/0005-ssc-startup-claim.patch"
+patch --batch --fuzz=0 -d "$iio_src" -p1 < "$module_dir/patches/0008-ssc-accel-rotation-vector.patch"
 # shellcheck disable=SC2086
 meson setup "$iio_build" "$iio_src" \
 	$meson_cross --prefix="$stage/usr/local" --libdir=lib --buildtype=release \

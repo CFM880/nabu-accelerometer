@@ -75,8 +75,11 @@ sudo bash scripts/install.sh /path/to/artifacts
 
 两个固定版本源码包已随仓库保存在 `third_party/`（SHA256 见 [SOURCE.md](SOURCE.md)）。
 `nabu-main` 的 build 钩子（`scripts/nabu-build.sh` → `libexec/build-userspace.sh`）
-在 `make build` 时把它们编译到 `out/userspace/root`，并给 iio-sensor-proxy 打上
-`patches/0002-ssc-light-filter.patch` 与 `patches/0003-ssc-gyroscope-magnetometer.patch`。
+在 `make build` 时把它们编译到 `out/userspace/root`：libssc 打上
+`0004-libssc-skip-mocking.patch`、`0006-libssc-blocking-sync-wait.patch` 与
+`0007-libssc-rotation-vector-gravity.patch`，iio-sensor-proxy 打上
+`patches/0002-ssc-light-filter.patch`、`patches/0003-ssc-gyroscope-magnetometer.patch`、
+`patches/0005-ssc-startup-claim.patch` 与 `patches/0008-ssc-accel-rotation-vector.patch`。
 生成的 `ssccli`、`libssc.so.2`、`iio-sensor-proxy-ssc` 以及生成的
 `net.hadess.SensorProxy.conf` 在 manifest 的 `[artifacts]` 里声明，由 `nabu-main` 收集。
 构建是交叉感知的：当内核工具链的目标与构建主机不同时，会自动生成 meson cross file。
@@ -100,8 +103,11 @@ sudo bash scripts/verify.sh 20   # 每种 SSC 传感器额外采样 20 秒
   `HasGyroscope=true` 和 `HasMagnetometer=true`；
 - 日志没有 SLPI crash、USER-PD watchdog、attach timeout 或 IOMMU fault。
 
-桌面接口使用 LSM6DSO 加速度计、TCS3701 环境光传感器和基于 Qualcomm Rotation
-Vector 的罗盘。LSM6DSO 陀螺仪和 AK0991x 原始磁力计另外通过独立的 D-Bus 接口导出：
+桌面方向接口使用 5 Hz Qualcomm Rotation Vector 导出的重力方向，而不再以 26 Hz 持续
+读取 LSM6DSO 原始加速度计：每次 SSC 上报都要经 QRTR/libqmi 唤醒 AP，仅方向就占用约
+1.5% CPU（见 `0007`/`0008` 补丁）。原始加速度计仍可用 `ssccli` 读取；TCS3701
+环境光传感器和罗盘接口保持不变。LSM6DSO 陀螺仪和 AK0991x 原始磁力计另外通过独立的
+D-Bus 接口导出：
 
 ```text
 net.hadess.SensorProxy.Gyroscope    /net/hadess/SensorProxy/Gyroscope
